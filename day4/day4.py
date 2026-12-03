@@ -77,6 +77,7 @@ def replace_product(product_id:int,data:ProductInput):
     product = Product(id=product_id,**data.model_dump())
     products[product_id] = product
     return product
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app,port=8003)
