@@ -97,13 +97,14 @@ def update_product(product_id:int,data:ProductInput):
     updated_product = product.model_copy(update=changes)
     products[product_id] = updated_product
     return updated_product
-    
-    
 
-
-
-
-
+@app.delete("/products/{product_id}",
+            status_code=status.HTTP_204_NO_CONTENT)
+def delete_product(product_id:int):
+    deleted_product = products.pop(product_id,None)
+    if deleted_product is None:
+        raise HTTPException(status_code=404,detail="Product Not found")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 if __name__ == "__main__":
     import uvicorn
