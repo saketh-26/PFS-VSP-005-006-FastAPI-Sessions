@@ -1,6 +1,6 @@
 import mysql.connector
 from dotenv import dotenv_values
-from fastapi import FastAPI,HTTPException,Depends
+from fastapi import FastAPI,HTTPException,Depends,Response
 from pydantic import BaseModel,Field
 from decimal import Decimal
 from pathlib import Path
@@ -73,24 +73,48 @@ def save_products(product_id:int,changes:dict,db:Database) -> Product:
             if current is None:
                 raise HTTPException(status_code=404,
                                     detail="Product Not Found")
-            updated = Product.model_validate({{**current,**changes}})
+            updated = Product.model_validate({**current,**changes})
             cursor.execute(
                 """UPDATE products
                 SET name = %s,price=%s,stock=%s
-                WHERE ID=%s""",(updated.name,updated.stock,product_id),
+                WHERE ID=%s""",(updated.name,updated.price,
+                                updated.stock,product_id),
             )
         db.commit()
         return updated
     except (mysql.connector.Error,HTTPException):
         db.rollback()
         raise
+@app.put("/products/{product_id}",response_model=Product)
+def replace_product(product_id:int,data:ProductInput,db:Database):
+    return save_products(product_id,data.model_dump(),db)
 
-
-
-
-
-
-
+@app.patch("/products/{product_id}",response_model=ProductInput)
+def update_product(product_id:int,data:ProductInput,db:Database):
+    changes = data.model_dump(exclude_unset=True)
+    print(changes)
+    if not changes:
+        raise HTTPException(status_code=422,
+                            detail="Send atleast one field")
+    if any(value is None for value in changes.values()):
+        raise HTTPException(
+            status_code=422,
+            detail = "Omit fields which you want to keep.Updated fields cannot be null"
+        )
+    return save_products(product_id,changes,db)
+@app.delete("/products/{product_id}",status_code=204)
+def delete_products(product_id:int,db:Database):
+    try:
+        with db.cursor() as cursor:
+            cursor.execute("DELETE FROM products where id=%s",(product_id,))
+            if cursor.rowcount == 0:
+                raise HTTPException(status_code=404,
+                                    detail="Product not found")
+        db.commit()
+    except (mysql.connector.Error,HTTPException):
+        db.rollback()
+        raise
+    return Response(status_code=204)
 
 if __name__ == "__main__":
     import uvicorn
