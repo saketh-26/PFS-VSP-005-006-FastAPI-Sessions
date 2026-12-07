@@ -19,9 +19,10 @@ if missing:
                      {', '.join(missing)}")
 app = FastAPI(title="E-Commerce Product API - MYSQL")
 class ProductInput(BaseModel):
-    name:str = Field(min_length=2,max_length=50)
-    price: Decimal = Field(gt=0,max_digits=10,decimal_places=2)
-    stock:int = Field(ge=0)
+    model_config = {'extra':'forbid'}
+    name:str | None = Field(default=None,min_length=2,max_length=50)
+    price: Decimal | None = Field(default=None,gt=0,max_digits=10,decimal_places=2)
+    stock:int | None = Field(default=None,ge=0)
 class Product(ProductInput):
     id:int
 #Now we will give our DBConnection
@@ -60,6 +61,37 @@ def create_product(data:ProductInput,db:Database):
         db.rollback()
         raise
     return Product(id=product_id,**data.model_dump())
+#PUT,PATCH and DELETE with MYSSQL API
+def save_products(product_id:int,changes:dict,db:Database) -> Product:
+    try:
+        with db.cursor(dictionary=True,buffered=True) as cursor:
+            cursor.execute("""SELECT id,name,price,stock 
+                            FROM PRODUCTS
+                            WHERE id = %s 
+                            FOR UPDATE""",(product_id,),)
+            current = cursor.fetchone()
+            if current is None:
+                raise HTTPException(status_code=404,
+                                    detail="Product Not Found")
+            updated = Product.model_validate({{**current,**changes}})
+            cursor.execute(
+                """UPDATE products
+                SET name = %s,price=%s,stock=%s
+                WHERE ID=%s""",(updated.name,updated.stock,product_id),
+            )
+        db.commit()
+        return updated
+    except (mysql.connector.Error,HTTPException):
+        db.rollback()
+        raise
+
+
+
+
+
+
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app,port=8003)
