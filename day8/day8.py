@@ -8,7 +8,9 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Annotated,Literal
 import os
-load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+path = (Path(__file__).resolve().parent.parent /".env")
+print(path)
+print(path.exists())
 app = FastAPI(title = "Ecommerce Product with Categories API - MYSQL")
 #pydantic models
 
@@ -37,4 +39,67 @@ class ProductPatch(BaseModel):
         if any(value is None for value in changes.values()):
             raise ValueError("Updated fields cannot be null")
         return self
+class Category(BaseModel):
+    id : int
+    name : str 
+class CatalogProduct(Product):
+    category_id : int | None
+    category_name : str | None
+#Database Connection
+def get_db():
+    try:
+        connection = mysql.connector.connect(
+            host = os.getenv("DB_HOST"),
+            port = int(os.getenv("DB_PORT")),
+            user = os.environ["DB_USER"],
+            password = os.getenv("DB_PASSWORD"),
+            database = os.getenv("DB_NAME")
+        )
+    except (Error,KeyError,ValueError) as exec:
+        raise HTTPException(
+            status_code=500,
+            detail="Database Connection Failed",
+        )from exec
+    try:
+        yield connection
+    finally:
+        connection.close()
+Database = Annotated[MySQLConnection,Depends(get_db)]
+print(Database)
+CATALOG_SELECT = """
+SELECT p.id,p.name,p.price,p.stock,p.category_id,
+c.name AS category_name
+FROM products AS P
+LEFT JOIN categories AS c ON c.id = p.category_id""".strip()
+SORT_OPTIONS = {
+    "id_asc" : "p.id ASC",
+    "price_asc" : "p.price ASC, p.id ASC",
+    "price_desc" : "p.price DESC,p.id ASC",
+}
+SortOrder = Literal["id_asc","price_asc","price_desc"]
+#find products
+def find_product(cursor,product_id:int):
+    """Find products"""
+    cursor.execute(
+        f"{CATALOG_SELECT} where p.id = %s",
+        (product_id,)
+    )
+    product = cursor.fetchone()
+    if product is None:
+        raise HTTPException(status_code=404,
+                            detail="Product not Found")
+    return product
+#Category route
+@app.get("/categories",response_model=list[Category])
+def list_categories(db:Database):
+    with db.cursor(dictionary=True) as cursor:
+        cursor.execute(
+            "SELECT id,name from categories ORDER BY name"
+                       )
+        return cursor.fetchall()
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app,port= 8004)
+
+
         
