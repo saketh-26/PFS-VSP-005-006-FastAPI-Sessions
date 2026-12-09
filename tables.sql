@@ -15,4 +15,4 @@ VALUES("Electronics"),
 ("Accessories"),("Home Office");
 select * from categories;
 select id,name from categories ORDER BY id;
-
+select id,name,price,stock from products ORDER BY id;
