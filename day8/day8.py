@@ -8,9 +8,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Annotated,Literal
 import os
-path = (Path(__file__).resolve().parent.parent /".env")
-print(path)
-print(path.exists())
+load_dotenv(Path(__file__).resolve().parent /".env")
 app = FastAPI(title = "Ecommerce Product with Categories API - MYSQL")
 #pydantic models
 
@@ -76,7 +74,8 @@ SORT_OPTIONS = {
     "price_asc" : "p.price ASC, p.id ASC",
     "price_desc" : "p.price DESC,p.id ASC",
 }
-SortOrder = Literal["id_asc","price_asc","price_desc"]
+SortOrder = Literal["id_asc","price_asc",
+                    "price_desc"]
 #find products
 def find_product(cursor,product_id:int):
     """Find products"""
@@ -97,6 +96,44 @@ def list_categories(db:Database):
             "SELECT id,name from categories ORDER BY name"
                        )
         return cursor.fetchall()
+@app.get('/products',response_model=list[CatalogProduct])
+def list_products(
+                    db:Database,
+                    category_id:Annotated[int | None,
+                                        Query(ge=1)]=None,
+                    q:Annotated[str| None, Query(min_length=1,
+                                                 max_length=50)]=None,
+                    max_price : Annotated[Decimal| None,Query(gt=0)]=None,
+                    in_stock:bool | None = None,
+                    sort : SortOrder = "id_asc",
+                    page: Annotated[int,Query(ge=1)]=1,
+                    page_size:Annotated[int,Query(ge=1,le=50)]=10,
+                ):
+    conditions = []
+    values = []
+    if category_id is not None:
+        conditions.append("p.category_id = %s")
+        values.append(category_id)
+    if q is not None and q.strip():
+        conditions.append("LOCATE(LOWER(%s),LOWER(p.name)) > 0")
+        values.append(q.strip())
+    if max_price is not None:
+        conditions.append("p.price <= %s")
+        values.append(max_price)
+    if in_stock is not None:
+        conditions.append("p.stock > 0" if in_stock else "p.stock=0")
+    sql = CATALOG_SELECT
+    if conditions:
+        sql += " WHERE " + " AND ".join(conditions)
+    offset = (page - 1) * page_size
+    sql += f"ORDER BY {SORT_OPTIONS[sort]} LIMIT %s OFFSET %s"
+    values.extend([page_size,offset])
+    with db.cursor(dictionary=True) as cursor:
+        cursor.execute(sql,tuple(values))
+        return cursor.fetchall()
+    
+
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app,port= 8004)
