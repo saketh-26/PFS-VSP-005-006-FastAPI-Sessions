@@ -123,16 +123,20 @@ def list_products(
     if in_stock is not None:
         conditions.append("p.stock > 0" if in_stock else "p.stock=0")
     sql = CATALOG_SELECT
+    #print(conditions)
     if conditions:
         sql += " WHERE " + " AND ".join(conditions)
     offset = (page - 1) * page_size
-    sql += f"ORDER BY {SORT_OPTIONS[sort]} LIMIT %s OFFSET %s"
+    sql += f" ORDER BY {SORT_OPTIONS[sort]} LIMIT %s OFFSET %s"
     values.extend([page_size,offset])
     with db.cursor(dictionary=True) as cursor:
         cursor.execute(sql,tuple(values))
         return cursor.fetchall()
-    
 
+@app.get('/products/{product_id}',response_model=CatalogProduct)
+def get_product(product_id:int,db:Database):
+    with db.cursor(dictionary=True) as cursor:
+        return find_product(cursor,product_id)
 
 if __name__ == "__main__":
     import uvicorn
