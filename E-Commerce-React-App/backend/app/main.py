@@ -30,7 +30,16 @@ def database_health(db:Database):
 async def validation_error(request:Request,
                            exec:RequestValidationError):
     if request.method == "POST" and request.url.path=="/auth/register":
-        
+        #Return Validation messages without echoing submitted values
+        detail = [
+            {"loc":error["loc"],"msg":error["msg"],
+             "type":error["type"]}
+             for error in exec.errors()
+        ]
+        return JSONResponse(status_code=402,
+                            content={"detail":detail})
+    return await request_validation_exception_handler(request,exec)
+
 
 
 @app.get("/test-db")
