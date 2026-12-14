@@ -42,3 +42,16 @@ def register(user:RegisterInput,db:Database):
                 email=email,is_verified=False,
             )
         db.commit()
+    except IntegrityError as exec:
+        db.rollback()
+        if exec.errno == errorcode.ER_DUP_ENTRY:
+            raise HTTPException(
+                status_code=409,
+                detail ="An account with this mail already exists"
+            ) from exec
+    except Error:
+        db.rollback()
+        raise
+    return result
+#Validateinput -->hashpassword-->insertinto MYSQL -->commit
+#-->return the public user fields -->React can receive
