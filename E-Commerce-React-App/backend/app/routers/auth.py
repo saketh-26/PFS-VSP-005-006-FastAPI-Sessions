@@ -54,6 +54,39 @@ class LoginInput(BaseModel):
     email:EmailStr
     password:str=Field(min_length=1,max_length=100)
 
+#Database and OTP helpers
+@contextmanager
+def transaction(db):
+    db.start_transaction()
+    try:
+        with db.cursor(dictionary=True) as cursor:
+            yield cursor
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+def utc_now():
+    #The OTP columns store UTC in MySQL Datetime fields
+    return datetime.now(timezone.utc).replace(tzinfo=None,
+                                              microsecond=0)
+#We will define otpfunction
+def hash_otp(user_id:int,otp:str)->str:
+    secret = os.getenv("OTP_SECRET","").strip()
+    if not secret:
+        logger.error("OTP_SECRET is missing")
+        raise HTTPException(
+            status_code=503,
+            detail="Email Verification is not available"
+        )
+    return hmac.digest(
+        secret.encode("utf-8"),
+        f"{user_id}:{otp}".encode("utf-8"),
+        "sha256",
+    ).hex()
+
+
+
+
 
 
 @router.post("/register",response_model=RegisteredUser,
