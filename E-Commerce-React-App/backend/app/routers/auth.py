@@ -191,10 +191,10 @@ def send_otp(payload:SendOTPInput,db:Database):
 @router.post('/verify-otp')
 def verify_otp(payload:VerifyOTPInput,db:Database):
     email = str(payload.email).lower()
-    with db.cursor(dictionary=True,buffered=True) as cursor:
+    with transaction(db) as cursor:
         cursor.execute(
             """SELECT id,is_verified,otp_hash,otp_attempts,
-            otp_expires_at > UTC_TIMESTAMP() as otp_valid
+            otp_expires_at
             FROM USERS where email = %s FOR UPDATE
             """,(email,),
         )
@@ -202,6 +202,7 @@ def verify_otp(payload:VerifyOTPInput,db:Database):
         if user is None or user["is_verified"] or not user["otp_hash"]:
             raise HTTPException(status_code=400,
                                 detail="Invalid or Expired verification code")
+        print(user)
         expires_at = user["otp_expires_at"]
         if expires_at is None or utc_now() >= expires_at:
             raise HTTPException(status_code=400,
