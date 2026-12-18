@@ -5,7 +5,6 @@ import api from "../services/api";
 export default function Login({ setUser }) {
   const navigate = useNavigate();
   const { state } = useLocation();
-
   const [email, setEmail] = useState(state?.email ?? "");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
