@@ -42,7 +42,7 @@ function AppRoutes({ user,setUser }) {
   path="/wishlist"
   element={<Wishlist />}
 />
-<Route path="/cart" element={<Cart />} />
+<Route path="/cart" element={<Cart />}></Route>
    </Routes>
  );
 }
