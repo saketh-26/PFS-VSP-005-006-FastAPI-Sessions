@@ -44,7 +44,12 @@ export default function ProductDetails() {
   }
 
   if (!product) return <p>Loading product…</p>;
-  
+  <button 
+  type="button"
+  className="view-btn"
+  onClick={() => dispatch(addToCart(product))}>
+    Add to Cart
+  </button>
 
   return (
     <div className="details">
